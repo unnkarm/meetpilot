@@ -35,6 +35,8 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     pilot_voice_id: Mapped[str] = mapped_column(String(32), default="lessac", server_default="lessac", nullable=False)
+    bot_google_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bot_google_connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     join_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     join_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

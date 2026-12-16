@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Self-hosted upstream Vexa; service credentials stay on the backend.
     VEXA_API_URL: str = "http://vexa:8056"
     VEXA_ADMIN_URL: str = "http://vexa:8001"
+    VEXA_BOT_AUTH_URL: str = "http://vexa:8099"
+    VEXA_NOVNC_URL: str = "http://localhost:6080/vnc_lite.html?scale=true"
+    BOT_AUTH_DIR: str = "/app/bot_auth"
     VEXA_ADMIN_TOKEN: str = ""
     VEXA_STT_TOKEN: str = ""
     VEXA_TTS_TOKEN: str = ""

@@ -45,6 +45,7 @@ services:
       - "8000:8000"
     volumes:
       - audio_storage:/app/storage
+      - ./backend/bot_auth:/app/bot_auth
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/alembic.ini:/app/alembic.ini
@@ -78,6 +79,7 @@ services:
       C_FORCE_ROOT: "true"
     volumes:
       - audio_storage:/app/storage
+      - ./backend/bot_auth:/app/bot_auth
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/alembic.ini:/app/alembic.ini
@@ -245,6 +247,7 @@ services:
     volumes:
       - ./deploy/vexa:/meetpilot:ro
       - ./backend/.env.vexa:/run/meetpilot-vexa.env:ro
+      - ./backend/bot_auth:/meetpilot_bot_auth
       - vexa_workspaces:/workspaces
     depends_on:
       backend:
