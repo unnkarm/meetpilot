@@ -120,7 +120,7 @@ class LegalPolicies(unittest.TestCase):
 
     def test_acknowledged_live_start_keeps_vexa_without_collecting_repeated_consent(self):
         self.acknowledge()
-        with patch("app.api.routes.live_meetings.VexaClient") as vexa, patch("app.api.routes.live_meetings.run_vexa_meeting_bot_task") as worker:
+        with patch("app.api.routes.live_meetings.ensure_bot_google_ready"), patch("app.api.routes.live_meetings.VexaClient") as vexa, patch("app.api.routes.live_meetings.run_vexa_meeting_bot_task") as worker:
             response = self.start()
             self.assertEqual(response.status_code, 201, response.text)
             vexa.return_value.preflight.assert_called_once()

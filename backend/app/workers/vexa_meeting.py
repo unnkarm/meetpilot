@@ -269,6 +269,12 @@ async def run_bridge(ident, workspace_id, meeting_url, bot_name, client, lock_ke
                     logger.exception("Vexa recording download failed meeting=%s", ident)
                 if state == "failed":
                     reason = (current.get("data") or {}).get("reason")
+                    completion_reason = (current.get("data") or {}).get("completion_reason")
+                    if completion_reason == "auth_session_missing" or (reason and "signed out" in reason.lower()):
+                        with SessionLocal() as db:
+                            from app.services.vexa_bot_auth import invalidate_bot_google_session
+                            invalidate_bot_google_session(db, workspace_id)
+                        raise VexaError("The bot's Google session expired. Ask the workspace owner to sign in again in Settings → Bot Account.")
                     fallback = ("The meeting bot disconnected unexpectedly" if current.get("start_time")
                                 else "The meeting bot could not join")
                     raise VexaError(reason or fallback)

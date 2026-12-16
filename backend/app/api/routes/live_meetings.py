@@ -14,10 +14,11 @@ from app.api.routes.meetings import _to_list_item
 from app.database.session import get_db
 from app.models.meeting import Meeting, MeetingParticipant, MeetingStatus
 from app.models.user import User
-from app.models.workspace import WorkspaceMember
+from app.models.workspace import Workspace, WorkspaceMember
 from app.schemas.meeting import LiveMeetingStartRequest, MeetingDetail
 from app.services.native_meeting import parse_meeting_target
 from app.workers.vexa_meeting import run_vexa_meeting_bot_task
+from app.services.vexa_bot_auth import BotAuthError, ensure_bot_google_ready
 from app.services.vexa_client import VexaClient, VexaError
 import asyncio
 from app.workers.meeting_processor import process_live_meeting
@@ -77,6 +78,14 @@ async def start_live_meeting(
         target = parse_meeting_target(payload.meeting_url)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if target.platform == "google_meet" and settings.VEXA_ADMIN_TOKEN:
+        workspace = db.get(Workspace, payload.workspace_id)
+        if workspace is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+        try:
+            ensure_bot_google_ready(db, workspace)
+        except BotAuthError as exc:
+            raise HTTPException(status_code=428, detail=str(exc)) from exc
     try:
         await asyncio.to_thread(VexaClient(payload.workspace_id).preflight)
     except Exception as exc:

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  (registers all models on Base.metadata)
-from app.api.routes import auth, billing, chat, documents, integrations, live_insights, live_meetings, meetings, pilot_phase1, pilot_voice, search, tasks, users, workspaces
+from app.api.routes import auth, billing, bot_auth, chat, documents, integrations, live_insights, live_meetings, meetings, pilot_phase1, pilot_voice, search, tasks, users, workspaces
 from app.core.config import settings
 from app.api.routes import vexa_audio, pilot_settings
 from app.api.routes import meeting_review
@@ -74,6 +74,7 @@ app.include_router(billing.router)
 app.include_router(legal.router)
 app.include_router(users.router)
 app.include_router(workspaces.router)
+app.include_router(bot_auth.router)
 app.include_router(meetings.router)
 app.include_router(live_meetings.router)
 app.include_router(live_insights.router)

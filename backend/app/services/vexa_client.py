@@ -1,5 +1,6 @@
 """Workspace-scoped bridge to the unmodified, self-hosted Vexa bot engine."""
 import json
+from pathlib import Path
 import uuid
 import time
 from urllib.parse import quote
@@ -53,6 +54,41 @@ class VexaClient:
             self.cache.set(f"vexa:workspace:{self.workspace_id}:user", user_id)
             return token
 
+    def vexa_user_id(self) -> int | None:
+        cached = self.cache.get(f"vexa:workspace:{self.workspace_id}:user")
+        if cached:
+            return int(cached)
+        if not settings.VEXA_ADMIN_TOKEN:
+            return None
+        self.api_key()
+        cached = self.cache.get(f"vexa:workspace:{self.workspace_id}:user")
+        if cached:
+            return int(cached)
+        email = f"workspace-{self.workspace_id}@meetpilot.local"
+        response = self._admin("GET", "/admin/users/email/" + quote(email, safe=""))
+        if response.status_code == 200 and response.json().get("id") is not None:
+            user_id = int(response.json()["id"])
+            self.cache.set(f"vexa:workspace:{self.workspace_id}:user", user_id)
+            return user_id
+        return None
+
+    def sync_workspace_bot_profile_mapping(self) -> bool:
+        """Bind this workspace's Vexa user_id to its saved Google browser profile, if present."""
+        user_id = self.vexa_user_id()
+        if user_id is None:
+            return False
+        root = Path(settings.BOT_AUTH_DIR) / "vexa"
+        profile_cookies = root / "workspaces" / str(self.workspace_id).lower() / "Default" / "Cookies"
+        users_dir = root / "users"
+        mapping = users_dir / f"{user_id}.json"
+        if profile_cookies.is_file():
+            users_dir.mkdir(parents=True, exist_ok=True)
+            mapping.write_text(json.dumps({"workspace_id": str(self.workspace_id).lower()}), encoding="utf-8")
+            return True
+        if mapping.exists():
+            mapping.unlink()
+        return False
+
     def request(self, method: str, path: str, **kwargs) -> dict:
         try:
             attempts = 4 if method == "GET" else 2
@@ -81,6 +117,7 @@ class VexaClient:
     def start(self, meeting_url: str, bot_name: str, language: str | None = None) -> dict:
         # Let upstream's own parser preserve Teams IDs, Zoom passcodes and host variants.
         from app.services.meeting_language import recognition_hint
+        self.sync_workspace_bot_profile_mapping()
         return self.request("POST", "/bots", json={"meeting_url": meeting_url, "bot_name": bot_name,
                                                    "language": recognition_hint(language),
                                                    "transcribe_enabled": True, "recording_enabled": True,
