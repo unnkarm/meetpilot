@@ -1,10 +1,15 @@
 FROM python:3.11-slim
 
+ARG APT_MIRROR=http://ftp.de.debian.org
+
 WORKDIR /app
 
 
 # System deps for psycopg2 build, audio mimetype detection, and pydub audio chunking (ffmpeg/ffprobe).
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN if [ -n "$APT_MIRROR" ] && [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i "s|http://deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
     ffmpeg \

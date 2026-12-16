@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     CLERK_SECRET_KEY: str = ""
     CLERK_JWKS_URL: str = ""
     CLERK_ISSUER_URL: str = ""
+    ALLOW_UNVERIFIED_JWT: bool = False
 
     # Server-side inference credentials. Provider selection remains in app_config.
     OPENAI_API_KEY: SecretStr = SecretStr("")
@@ -75,9 +76,10 @@ class Settings(BaseSettings):
 
     # Gemini & AI Configuration (Configurable Quotas & Models)
     GEMINI_API_KEY: str = ""
-    GEMINI_TEXT_MODEL: str = APP_CONFIG.ai.remote_model
-    GEMINI_AUDIO_MODEL: str = APP_CONFIG.ai.remote_model
-    GEMINI_EMBEDDING_MODEL: str = APP_CONFIG.embeddings.model
+    GEMINI_TEXT_MODEL: str = "gemini-2.5-flash"
+    GEMINI_AUDIO_MODEL: str = "gemini-2.5-flash"
+    GEMINI_FALLBACK_MODEL: str = "gemini-3-flash-preview"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     GEMINI_RPM_LIMIT: int = APP_CONFIG.ai.remote_rpm_limit
     GEMINI_TPM_LIMIT: int = 1000000
     GEMINI_RPD_LIMIT: int = 1500
@@ -91,9 +93,28 @@ class Settings(BaseSettings):
     HF_API_TOKEN: str = ""
     HF_SPACE_TIMEOUT_SECONDS: int = 600
 
-
-    # Storage
+    # Storage (local | s3)
+    STORAGE_BACKEND: str = APP_CONFIG.storage_provider
     STORAGE_DIR: str = APP_CONFIG.storage_dir
+    S3_BUCKET: str = ""
+    S3_ENDPOINT_URL: str = ""
+    S3_REGION: str = "auto"
+    S3_ACCESS_KEY_ID: str = ""
+    S3_SECRET_ACCESS_KEY: str = ""
+    S3_PUBLIC_BASE_URL: str = ""
+
+    # App URLs & Billing (Stripe)
+    APP_BASE_URL: str = "http://localhost:3000"
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_PRICE_STARTUP_MONTHLY: str = ""
+    STRIPE_PRICE_STARTUP_ANNUAL: str = ""
+    STRIPE_PRICE_PRO_MONTHLY: str = ""
+    STRIPE_PRICE_PRO_ANNUAL: str = ""
+
+    # Transactional Email (Resend)
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = "huddleup <notifications@huddleup.ai>"
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
@@ -106,6 +127,7 @@ class Settings(BaseSettings):
     ZOOM_CLIENT_ID: str = ""
     ZOOM_CLIENT_SECRET: str = ""
     ZOOM_REDIRECT_URI: str = "http://localhost:3000/oauth/zoom/callback"
+    ZOOM_WEBHOOK_SECRET_TOKEN: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:

@@ -1,6 +1,6 @@
-# MeetPilot AI
+# huddleup (formerly MeetPilot AI)
 
-MeetPilot turns meetings into searchable workspace knowledge and an active voice co-pilot. **The product target is hosted web SaaS:** customers use a browser without installing models or bot software. Local Ollama, faster-whisper, Piper and filesystem services are the affordable development setup. Production text intelligence will use OpenAI GPT APIs through the shared provider interface.
+huddleup turns meetings into searchable workspace knowledge and an active voice co-pilot. **The product target is hosted web SaaS:** customers use a browser without installing models or bot software. Local Ollama, faster-whisper, Piper and filesystem services are the affordable development setup. Production text intelligence will use OpenAI GPT / Gemini APIs through the shared provider interface.
 
 See the [complete feature roadmap](docs/Feature_Roadmap.md), [cloud AI migration](docs/Cloud_AI.md), and [SaaS deployment/scaling/marketing plan](docs/SaaS_Deployment_Scaling_GoToMarket.md). Planned features and production requirements are labeled separately from the implemented beta.
 
