@@ -21,7 +21,7 @@ RUN if [ -n "$APT_MIRROR" ] && [ -f /etc/apt/sources.list.d/debian.sources ]; th
 
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 -r requirements.txt
 RUN mkdir -p /app/voices && python -m piper.download_voices --data-dir /app/voices en_US-lessac-medium en_US-ryan-medium
 # Fetch the default STT model while building, so live transcription never
 # depends on Hugging Face access after the stack has been provisioned.
