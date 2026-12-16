@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from app.core.app_config import APP_CONFIG
 from app.core.celery_app import celery_app
+from app.core.config import settings
 from app.core.rate_limiter import RateLimitError
 from app.database.session import SessionLocal
 from app.models.decision import Decision
@@ -14,6 +15,7 @@ from app.models.task import Task, TaskPriority
 from app.models.transcript import TranscriptSegment
 from app.models.user import User
 from app.models.workspace import WorkspaceMember
+from app.services.email_service import send_meeting_ready_email
 from app.services.embedding_provider import embed_texts
 from app.services.meeting_analysis import (
     DECISION_EXTRACTION_PROMPT_VERSION,
@@ -22,7 +24,8 @@ from app.services.meeting_analysis import (
     generate_meeting_insights,
 )
 from app.services.language_detection import detect_text_language, language_label
-from app.services.storage import resolve_local_path
+from app.services.plans import record_meeting_minutes
+from app.services.storage import materialize_audio_path, resolve_local_path
 from app.services.transcript_utils import format_timestamp, segments_to_text
 from app.services.transcription import TranscriptionResult, transcribe_audio_with_metadata
 from app.services.product_events import track_event
@@ -292,6 +295,7 @@ def process_transcript_intelligence(
     meeting.failure_reason = None
     if not meeting.workspace.is_demo:
         track_event(db, "meeting_completed", meeting.created_by, meeting.workspace_id)
+        record_meeting_minutes(db, meeting.workspace_id, meeting.duration_seconds or 60)
     db.add(
         Notification(
             user_id=meeting.created_by,
@@ -300,6 +304,22 @@ def process_transcript_intelligence(
         )
     )
     db.commit()
+
+    try:
+        creator = db.get(User, meeting.created_by)
+        if creator and creator.email and not creator.email.endswith("@clerk.user"):
+            tasks_count = db.query(Task).filter(Task.meeting_id == meeting.id).count()
+            decisions_count = db.query(Decision).filter(Decision.meeting_id == meeting.id).count()
+            send_meeting_ready_email(
+                to_email=creator.email,
+                meeting_title=meeting.title,
+                overview=summary_row.overview or "Your meeting transcript and insights are ready.",
+                tasks_count=tasks_count,
+                decisions_count=decisions_count,
+                meeting_url=f"{settings.APP_BASE_URL.rstrip('/')}/app?meeting_id={meeting.id}",
+            )
+    except Exception as email_exc:
+        logger.warning("Failed to send meeting ready email: %s", email_exc)
 
     # Trigger external integrations (Discord Webhook digest, etc.)
     try:
@@ -341,11 +361,9 @@ def process_meeting(self, meeting_id: str) -> None:
         if not meeting.audio_url:
             raise ValueError(f"Meeting {meeting.id} has no audio recording uploaded.")
 
-        audio_path = resolve_local_path(meeting.audio_url)
-
-
         # 1. Transcription + speaker segmentation with Redis rate limiting & chunking
-        transcription = transcribe_audio_with_metadata(audio_path, meeting_id=str(meeting.id), language_hint=meeting.transcription_language)
+        with materialize_audio_path(meeting.audio_url) as audio_path:
+            transcription = transcribe_audio_with_metadata(audio_path, meeting_id=str(meeting.id), language_hint=meeting.transcription_language)
         raw_segments = transcription.segments
         if not raw_segments:
             raise ValueError("Transcription returned no segments")

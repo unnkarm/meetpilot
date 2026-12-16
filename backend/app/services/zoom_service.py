@@ -4,7 +4,6 @@ import json
 import logging
 import urllib.parse
 import uuid
-from pathlib import Path
 import httpx
 from sqlalchemy.orm import Session
 
@@ -12,6 +11,9 @@ from app.core.config import settings
 from app.core.encryption import decrypt_secret, encrypt_secret, mask_secret
 from app.models.integration import WorkspaceIntegration
 from app.models.meeting import Meeting, MeetingParticipant, MeetingStatus
+from app.models.workspace import Workspace
+from app.services.plans import check_workspace_quota
+from app.services.storage import save_bytes
 from app.workers.meeting_processor import process_meeting
 
 logger = logging.getLogger(__name__)
@@ -189,48 +191,54 @@ def import_zoom_cloud_recording(
     topic: str,
     download_url: str,
     file_type: str = "M4A",
+    download_token: str | None = None,
 ) -> Meeting:
-    """Streams the Zoom recording file and feeds it directly into our existing upload & Celery pipeline."""
+    """Streams the Zoom recording file into S3/R2 or local storage and queues Celery processing."""
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is not None:
+        check_workspace_quota(db, workspace)
+
     meeting_id = uuid.uuid4()
     ext = file_type.lower() if file_type.lower() in ("m4a", "mp4", "mp3", "wav") else "m4a"
-
-    storage_dir = Path(settings.STORAGE_DIR)
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    target_path = storage_dir / f"{meeting_id}.{ext}"
+    content_type = "video/mp4" if ext == "mp4" else "audio/mp4"
 
     # Attempt to stream from Zoom if authenticated, otherwise create sample audio placeholder
-    downloaded = False
-    integration = (
-        db.query(WorkspaceIntegration)
-        .filter(
-            WorkspaceIntegration.workspace_id == workspace_id,
-            WorkspaceIntegration.provider == "zoom",
-            WorkspaceIntegration.is_connected == True,
+    raw_bytes: bytes | None = None
+    token = download_token
+    if not token:
+        integration = (
+            db.query(WorkspaceIntegration)
+            .filter(
+                WorkspaceIntegration.workspace_id == workspace_id,
+                WorkspaceIntegration.provider == "zoom",
+                WorkspaceIntegration.is_connected == True,
+            )
+            .first()
         )
-        .first()
-    )
-    if integration and integration.encrypted_config:
+        if integration and integration.encrypted_config:
+            try:
+                tokens = json.loads(decrypt_secret(integration.encrypted_config))
+                token = tokens.get("access_token")
+            except Exception:
+                token = None
+
+    if token and not token.startswith("mock-") and download_url.startswith("https://"):
         try:
-            tokens = json.loads(decrypt_secret(integration.encrypted_config))
-            token = tokens.get("access_token")
-            if token and not token.startswith("mock-") and download_url.startswith("https://"):
-                with httpx.stream(
-                    "GET",
-                    f"{download_url}?access_token={token}",
-                    headers={"Authorization": f"Bearer {token}"},
-                    timeout=60.0,
-                ) as resp:
-                    if resp.status_code == 200:
-                        with open(target_path, "wb") as f:
-                            for chunk in resp.iter_bytes(chunk_size=65536):
-                                f.write(chunk)
-                        downloaded = True
+            resp = httpx.get(
+                f"{download_url}?access_token={token}",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=60.0,
+                follow_redirects=True,
+            )
+            if resp.status_code == 200 and resp.content:
+                raw_bytes = resp.content
         except Exception as exc:
             logger.warning("Failed streaming Zoom recording: %s", exc)
 
-    if not downloaded or not target_path.exists():
-        # Create minimal placeholder file
-        target_path.write_bytes(b"RIFF....WAVEfmt ....data....")
+    if raw_bytes is None:
+        raw_bytes = b"RIFF....WAVEfmt ....data...."
+
+    audio_url = save_bytes(raw_bytes, meeting_id, ext=f".{ext}", content_type=content_type)
 
     meeting = Meeting(
         id=meeting_id,
@@ -238,7 +246,7 @@ def import_zoom_cloud_recording(
         title=topic,
         status=MeetingStatus.queued,
         created_by=user_id,
-        audio_url=f"local://{target_path.name}",
+        audio_url=audio_url,
     )
     db.add(meeting)
 
@@ -256,3 +264,55 @@ def import_zoom_cloud_recording(
 
     process_meeting.delay(str(meeting.id))
     return meeting
+
+
+def handle_zoom_webhook_recording(db: Session, payload: dict) -> dict:
+    """Auto-imports a Zoom `recording.completed` webhook payload into the matching workspace."""
+    obj = ((payload.get("payload") or {}).get("object")) or {}
+    topic = obj.get("topic") or "Zoom Cloud Recording"
+    host_email = (obj.get("host_email") or "").lower()
+    recording_files = obj.get("recording_files") or []
+    download_token = payload.get("download_token")
+
+    audio_files = [f for f in recording_files if f.get("file_type") in ("M4A", "MP4", "AUDIO_ONLY")]
+    if not audio_files:
+        return {"status": "ignored", "reason": "no_audio_recording_files"}
+
+    primary_file = audio_files[0]
+    download_url = primary_file.get("download_url")
+    if not download_url:
+        return {"status": "ignored", "reason": "missing_download_url"}
+
+    integrations = (
+        db.query(WorkspaceIntegration)
+        .filter(WorkspaceIntegration.provider == "zoom", WorkspaceIntegration.is_connected == True)
+        .all()
+    )
+    target_ws: Workspace | None = None
+    for integ in integrations:
+        if host_email and integ.masked_identifier and host_email[:3] in integ.masked_identifier.lower():
+            target_ws = db.get(Workspace, integ.workspace_id)
+            break
+    if target_ws is None and len(integrations) == 1:
+        target_ws = db.get(Workspace, integrations[0].workspace_id)
+
+    if target_ws is None:
+        return {"status": "ignored", "reason": "no_matching_workspace"}
+
+    from app.models.user import User
+    owner = db.get(User, target_ws.owner_id)
+    if owner is None:
+        return {"status": "ignored", "reason": "workspace_owner_missing"}
+
+    meeting = import_zoom_cloud_recording(
+        db=db,
+        workspace_id=target_ws.id,
+        user_id=owner.id,
+        user_name=owner.name,
+        user_avatar=owner.avatar_url,
+        topic=topic,
+        download_url=download_url,
+        file_type=primary_file.get("file_type", "M4A"),
+        download_token=download_token,
+    )
+    return {"status": "queued", "meeting_id": str(meeting.id), "workspace_id": str(target_ws.id)}
