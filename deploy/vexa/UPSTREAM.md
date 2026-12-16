@@ -28,9 +28,12 @@ reports the real paplay process exit over the private bus and aborts pending TTS
 HTTP requests on `speak_stop`. `voice_controls.cjs` replaces the upstream speech
 callback's blind microphone toggle with an explicit, verified on/off operation;
 it skips settings buttons and does not toggle an already-correct state. This is
-loaded by the same preload for new bots. It leaves the upstream join and capture
-modules unchanged. Run `docker compose exec -T vexa node --test
-/meetpilot/test_voice_controls.cjs` for the microphone regression checks.
+loaded by the same preload for new bots. `google_meet_browser.cjs` launches
+Google Meet bots via plain Playwright without `StealthPlugin` or site-isolation
+flags that trigger `ResolveMeetingSpace` HTTP `403` rejections. It leaves the
+upstream join and capture modules unchanged. Run `docker compose exec -T vexa
+node --test /meetpilot/test_voice_controls.cjs /meetpilot/test_voice_events.cjs /meetpilot/test_google_meet_browser.cjs`
+for the preload regression checks.
 
 A paplay completion acknowledgement confirms local playback only. Participant
 audibility must also be checked in a live meeting; it cannot be inferred from

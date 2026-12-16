@@ -1,5 +1,6 @@
 /* Adapter around Vexa's real paplay process; completion means successful exit. */
 const { setVoiceActivityGuard } = require('./voice_controls.cjs');
+require('./google_meet_browser.cjs');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
 function installVoiceEvents({ childProcess, http, https, createClient, invocation }) {
