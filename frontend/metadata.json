@@ -1,6 +1,6 @@
 {
-  "name": "MeetPilot AI",
-  "description": "AI Meeting Intelligence Platform - transforms conversations into searchable transcripts, concise summaries, actionable tasks, and AI-powered workspace.",
+  "name": "huddleup",
+  "description": "AI Meeting Intelligence Workspace - transforms conversations into searchable transcripts, concise summaries, actionable tasks, and team memory.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

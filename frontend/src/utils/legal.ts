@@ -2,7 +2,7 @@
 export const POLICY_VERSION = '2026-10-12.1';
 export type LegalDocument = 'terms' | 'privacy' | 'recording-policy';
 export const legalDocuments: { id: LegalDocument; title: string; description: string }[] = [
-  { id: 'terms', title: 'Terms of Service', description: 'Your responsibilities and the limited permission MeetPilot needs to process your content.' },
+  { id: 'terms', title: 'Terms of Service', description: 'Your responsibilities and the limited permission huddleup needs to process your content.' },
   { id: 'privacy', title: 'Privacy Policy', description: 'What the service processes, who can access it and how to request control over your information.' },
   { id: 'recording-policy', title: 'Recording Policy', description: 'Authorization, participant notice and responsible use of meeting recording and AI assistance.' },
 ];

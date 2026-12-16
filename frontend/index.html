@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark" data-palette="indigo">
   <head>
     <meta charset="UTF-8" />
-    <meta name="description" content="Turn team conversations into clear decisions, action items and searchable workspace knowledge with MeetPilot." />
+    <meta name="description" content="Turn team conversations into clear decisions, action items and searchable workspace knowledge with huddleup." />
     <meta name="theme-color" content="#090b10" />
     <script>
       // Apply the saved appearance before React/CSS loads to avoid a light flash.
@@ -13,22 +13,22 @@
           palette = localStorage.getItem('meetpilot:palette') || 'indigo';
         } catch {}
         if (!['light', 'dark', 'system'].includes(preference)) preference = 'dark';
-        if (!['indigo', 'blue', 'teal', 'rose', 'amber'].includes(palette)) palette = 'indigo';
+        if (!['indigo', 'blue', 'teal', 'rose', 'amber', 'terracotta'].includes(palette)) palette = 'indigo';
         const theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.palette = palette;
         document.documentElement.style.colorScheme = theme;
-        const accents = {indigo: '#6640d8', blue: '#2362c6', teal: '#176b5e', rose: '#ac3469', amber: '#8a580b'};
+        const accents = {indigo: '#6640d8', blue: '#2362c6', teal: '#176b5e', rose: '#ac3469', amber: '#8a580b', terracotta: '#c24e2b'};
         document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#090b10' : accents[palette]);
       })();
     </script>
     <style>html { background: #f5f1e8; } html[data-theme="dark"] { background: #090b10; }</style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MeetPilot AI &mdash; Meeting Intelligence</title>
+    <title>huddleup &mdash; Turn Every Meeting Into Progress</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;650;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>

@@ -9,7 +9,7 @@ const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 if (!PUBLISHABLE_KEY) {
   console.error(
-    '[MeetPilot] VITE_CLERK_PUBLISHABLE_KEY is not set.\n' +
+    '[huddleup] VITE_CLERK_PUBLISHABLE_KEY is not set.\n' +
     'Add it to frontend/.env: VITE_CLERK_PUBLISHABLE_KEY=pk_test_...'
   );
 }
