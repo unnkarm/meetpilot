@@ -1,3 +1,4 @@
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -5,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_user_workspace_ids, require_role
+from app.core.config import settings
 from app.database.session import get_db
 from app.models.decision import Decision
 from app.models.meeting import Meeting, MeetingStatus
@@ -13,6 +15,8 @@ from app.models.transcript import TranscriptSegment
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole, WorkspaceJoinRequest
 from app.services.access_control import require_manager, lock_workspace_manager, task_visibility
+from app.services.email_service import send_workspace_invite_email
+from app.services.plans import check_member_limit
 from app.services.workspace_join import rotate_join_code, disable_join_code, submit_join_request, review_join_request
 from app.schemas.workspace import WorkspaceJoinRequestIn, WorkspaceJoinRequestOut, WorkspaceJoinReview
 from app.schemas.workspace import (
@@ -120,7 +124,15 @@ def list_workspaces(
     ids = get_user_workspace_ids(current_user, db)
     if not ids:
         return []
-    return [_workspace_out(ws, db, current_user.id) for ws in db.query(Workspace).filter(Workspace.id.in_(ids)).all()]
+    workspaces = db.query(Workspace).filter(Workspace.id.in_(ids)).all()
+    changed = False
+    for ws in workspaces:
+        if not ws.invite_code:
+            ws.invite_code = secrets.token_urlsafe(9)
+            changed = True
+    if changed:
+        db.commit()
+    return [_workspace_out(ws, db, current_user.id) for ws in workspaces]
 
 
 @router.patch("/{workspace_id}", response_model=WorkspaceOut)
@@ -154,11 +166,24 @@ def invite_member(
     db: Session = Depends(get_db),
     _membership=Depends(require_role(WorkspaceRole.owner, WorkspaceRole.admin)),
 ) -> WorkspaceMemberOut:
-    _, _membership = lock_workspace_manager(db, workspace_id, _membership.user_id)
+    workspace, _membership = lock_workspace_manager(db, workspace_id, _membership.user_id)
+    check_member_limit(db, workspace)
     if payload.role == WorkspaceRole.owner or (payload.role == WorkspaceRole.admin and _membership.role != WorkspaceRole.owner):
         raise HTTPException(status_code=403, detail="Only the owner may appoint managers; ownership cannot be assigned here")
+    if not workspace.invite_code:
+        workspace.invite_code = secrets.token_urlsafe(9)
+        db.flush()
+    invite_url = f"{settings.APP_BASE_URL.rstrip('/')}/join/{workspace.invite_code}"
     invitees = db.query(User).filter(func.lower(User.email) == payload.email.strip().casefold()).all()
     if not invitees:
+        inviter = db.get(User, _membership.user_id)
+        send_workspace_invite_email(
+            to_email=payload.email,
+            workspace_name=workspace.name,
+            inviter_name=inviter.name if inviter else "A teammate",
+            invite_url=invite_url,
+        )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No registered user with that email yet. Ask them to sign up first.",
@@ -178,9 +203,56 @@ def invite_member(
     track_event(db, "team_member_invited", _membership.user_id, workspace_id)
     db.commit()
 
+    inviter = db.get(User, _membership.user_id)
+    send_workspace_invite_email(
+        to_email=invitee.email,
+        workspace_name=workspace.name,
+        inviter_name=inviter.name if inviter else "A teammate",
+        invite_url=f"{settings.APP_BASE_URL.rstrip('/')}/app?workspace_id={workspace.id}",
+    )
+
     return WorkspaceMemberOut(
         user_id=invitee.id, role=member.role, name=invitee.name, email=invitee.email, avatar_url=invitee.avatar_url
     )
+
+
+@router.post("/{workspace_id}/invite-link")
+def rotate_invite_link(
+    workspace_id: uuid.UUID,
+    rotate: bool = False,
+    db: Session = Depends(get_db),
+    _membership=Depends(require_role(WorkspaceRole.owner, WorkspaceRole.admin)),
+):
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+    if rotate or not workspace.invite_code:
+        workspace.invite_code = secrets.token_urlsafe(9)
+        db.commit()
+        db.refresh(workspace)
+    invite_url = f"{settings.APP_BASE_URL.rstrip('/')}/join/{workspace.invite_code}"
+    return {"invite_code": workspace.invite_code, "invite_url": invite_url}
+
+
+@router.post("/join/{invite_code}", response_model=WorkspaceOut)
+def join_workspace_by_invite_code(
+    invite_code: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorkspaceOut:
+    workspace = db.query(Workspace).filter(Workspace.invite_code == invite_code).first()
+    if workspace is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid or expired workspace invite link")
+
+    existing = db.get(WorkspaceMember, (workspace.id, current_user.id))
+    if existing:
+        return _workspace_out(workspace, db, current_user.id)
+
+    check_member_limit(db, workspace)
+    db.add(WorkspaceMember(workspace_id=workspace.id, user_id=current_user.id, role=WorkspaceRole.member))
+    db.commit()
+    db.refresh(workspace)
+    return _workspace_out(workspace, db, current_user.id)
 
 
 @router.get("/{workspace_id}/members", response_model=list[WorkspaceMemberOut])

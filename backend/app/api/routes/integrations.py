@@ -1,12 +1,15 @@
+import hashlib
+import hmac
 import json
 import httpx
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, HttpUrl
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.encryption import encrypt_secret, mask_secret
 from app.database.session import get_db
 from app.models.integration import WorkspaceIntegration
@@ -16,6 +19,7 @@ from app.services.google_calendar_service import exchange_google_code, get_googl
 from app.services.zoom_service import (
     exchange_zoom_code,
     get_zoom_auth_url,
+    handle_zoom_webhook_recording,
     import_zoom_cloud_recording,
     list_zoom_cloud_recordings,
 )
@@ -286,3 +290,25 @@ def import_zoom_recording_endpoint(
         "status": meeting.status,
         "message": "Zoom cloud recording successfully queued for AI processing!",
     }
+
+
+@router.post("/zoom/webhook")
+async def zoom_webhook(request: Request, db: Session = Depends(get_db)):
+    """Handles Zoom `endpoint.url_validation` challenge and `recording.completed` auto-import events."""
+    body = await request.json()
+    event = body.get("event")
+
+    if event == "endpoint.url_validation":
+        plain_token = ((body.get("payload") or {}).get("plainToken")) or ""
+        secret = settings.ZOOM_WEBHOOK_SECRET_TOKEN or "dev-zoom-secret"
+        encrypted_token = hmac.new(
+            secret.encode("utf-8"),
+            plain_token.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        return {"plainToken": plain_token, "encryptedToken": encrypted_token}
+
+    if event == "recording.completed":
+        return handle_zoom_webhook_recording(db, body)
+
+    return {"status": "ignored", "event": event}

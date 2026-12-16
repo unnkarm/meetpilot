@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  (registers all models on Base.metadata)
-from app.api.routes import auth, chat, documents, integrations, live_insights, live_meetings, meetings, pilot_phase1, pilot_voice, search, tasks, users, workspaces
+from app.api.routes import auth, billing, chat, documents, integrations, live_insights, live_meetings, meetings, pilot_phase1, pilot_voice, search, tasks, users, workspaces
 from app.core.config import settings
 from app.api.routes import vexa_audio, pilot_settings
 from app.api.routes import meeting_review
@@ -29,7 +29,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="MeetPilot AI API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="huddleup API", version="0.1.0", lifespan=lifespan)
 
 # Comprehensive CORS origins for local development and production
 origins = [
@@ -70,6 +70,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     return response
 
 app.include_router(auth.router)
+app.include_router(billing.router)
 app.include_router(legal.router)
 app.include_router(users.router)
 app.include_router(workspaces.router)
