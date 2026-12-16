@@ -45,6 +45,8 @@ class MeetingListItem(BaseModel):
     native_meeting_id: str | None = None
     duration_seconds: int | None = None
     created_at: datetime
+    is_sample: bool = False
+    share_token: str | None = None
     participants: list[ParticipantOut] = []
 
 

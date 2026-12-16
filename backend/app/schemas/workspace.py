@@ -26,6 +26,13 @@ class WorkspaceOut(BaseModel):
     is_demo: bool = False
     current_role: WorkspaceRole = WorkspaceRole.member
     created_at: datetime
+    plan_tier: str = "free"
+    subscription_status: str = "active"
+    monthly_minutes_used: int = 0
+    monthly_minutes_limit: int = 180
+    max_members: int = 5
+    billing_cycle_reset_at: datetime | None = None
+    invite_code: str | None = None
 
 
 class WorkspaceInviteRequest(BaseModel):
