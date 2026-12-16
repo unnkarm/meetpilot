@@ -759,4 +759,138 @@ export async function searchWorkspaceExtendedApi(
   );
 }
 
+// --- SaaS Billing, Share Links, Presigned Uploads & 1-Click Invite Links ---
+
+export interface WorkspaceBillingStatus {
+  workspace_id: string;
+  plan_tier: string;
+  subscription_status: string;
+  monthly_minutes_used: number;
+  monthly_minutes_limit: number;
+  members_count: number;
+  max_members: number;
+  billing_cycle_reset_at: string | null;
+  has_stripe_customer: boolean;
+  stripe_configured: boolean;
+}
+
+export async function fetchWorkspaceBillingApi(
+  workspaceId: string,
+  getToken?: () => Promise<string | null>
+): Promise<WorkspaceBillingStatus> {
+  return apiFetch<WorkspaceBillingStatus>(
+    `/api/v1/billing/workspace/${workspaceId}`,
+    {},
+    getToken
+  );
+}
+
+export async function createBillingCheckoutApi(
+  workspaceId: string,
+  planTier: 'startup' | 'pro',
+  interval: 'monthly' | 'annual' = 'annual',
+  getToken?: () => Promise<string | null>
+): Promise<{ checkout_url: string; session_id: string }> {
+  return apiFetch<{ checkout_url: string; session_id: string }>(
+    '/api/v1/billing/checkout',
+    {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: workspaceId, plan_tier: planTier, interval }),
+    },
+    getToken
+  );
+}
+
+export async function createBillingPortalApi(
+  workspaceId: string,
+  getToken?: () => Promise<string | null>
+): Promise<{ portal_url: string }> {
+  return apiFetch<{ portal_url: string }>(
+    '/api/v1/billing/portal',
+    {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: workspaceId }),
+    },
+    getToken
+  );
+}
+
+export async function getOrRotateInviteLinkApi(
+  workspaceId: string,
+  rotate = false,
+  getToken?: () => Promise<string | null>
+): Promise<{ invite_code: string; invite_url: string }> {
+  return apiFetch<{ invite_code: string; invite_url: string }>(
+    `/api/v1/workspaces/${workspaceId}/invite-link?rotate=${rotate}`,
+    { method: 'POST' },
+    getToken
+  );
+}
+
+export async function joinWorkspaceByCodeApi(
+  inviteCode: string,
+  getToken?: () => Promise<string | null>
+): Promise<ApiWorkspace> {
+  return apiFetch<ApiWorkspace>(
+    `/api/v1/workspaces/join/${encodeURIComponent(inviteCode)}`,
+    { method: 'POST' },
+    getToken
+  );
+}
+
+export async function createMeetingShareLinkApi(
+  meetingId: string,
+  getToken?: () => Promise<string | null>
+): Promise<{ share_token: string; share_url: string }> {
+  return apiFetch<{ share_token: string; share_url: string }>(
+    `/api/v1/meetings/${meetingId}/share`,
+    { method: 'POST' },
+    getToken
+  );
+}
+
+export async function revokeMeetingShareLinkApi(
+  meetingId: string,
+  getToken?: () => Promise<string | null>
+): Promise<void> {
+  await apiFetch<void>(
+    `/api/v1/meetings/${meetingId}/share`,
+    { method: 'DELETE' },
+    getToken
+  );
+}
+
+export interface SharedMeetingPayload {
+  id: string;
+  title: string;
+  duration_seconds: number | null;
+  created_at: string | null;
+  participants: Array<{ name: string; role?: string | null }>;
+  summary: {
+    overview: string | null;
+    key_takeaways: string[];
+    next_steps: string[];
+  } | null;
+  decisions: Array<{
+    id: string;
+    topic: string;
+    outcome: string;
+    transcript_timestamp?: string | null;
+  }>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    assignee_name?: string | null;
+    due_date?: string | null;
+    priority: import('../types').TaskPriority;
+    status: import('../types').TaskStatus;
+    transcript_timestamp?: string | null;
+  }>;
+}
+
+export async function fetchSharedMeetingApi(shareToken: string): Promise<SharedMeetingPayload> {
+  return apiFetch<SharedMeetingPayload>(`/api/v1/meetings/shared/${encodeURIComponent(shareToken)}`);
+}
+
+
 

@@ -70,6 +70,13 @@ export interface ApiWorkspace {
   owner_id: string;
   created_at: string;
   is_demo?: boolean;
+  plan_tier?: 'free' | 'startup' | 'pro' | string;
+  subscription_status?: string;
+  monthly_minutes_used?: number;
+  monthly_minutes_limit?: number;
+  max_members?: number;
+  billing_cycle_reset_at?: string | null;
+  invite_code?: string | null;
 }
 
 export interface ApiWorkspaceMember {
@@ -101,6 +108,8 @@ export interface ApiMeetingListItem {
   duration_seconds?: number | null;
   created_at: string;
   retry_count?: number;
+  is_sample?: boolean;
+  share_token?: string | null;
   participants: Array<{
     name: string;
     avatar_url?: string | null;

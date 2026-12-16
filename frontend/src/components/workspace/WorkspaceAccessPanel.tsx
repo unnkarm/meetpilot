@@ -2,7 +2,7 @@ import { Modal } from '../Modal';
 import { useId, useState } from 'react';
 import { BadgeCheck, Check, Clock3, Copy, KeyRound, LoaderCircle, LockKeyhole, RefreshCw, Shield, UserCheck, UserCog, Users } from 'lucide-react';
 import useSWR from 'swr';
-import { apiFetch, createWorkspaceApi } from '../../services/api';
+import { apiFetch, createWorkspaceApi, getOrRotateInviteLinkApi } from '../../services/api';
 import { ApiWorkspace, ApiWorkspaceMember } from '../../types';
 import { isWorkspaceManager } from '../../utils/workspacePermissions';
 
@@ -45,7 +45,7 @@ export function WorkspaceOnboarding({ getToken, onEnter, loading, loadError, onR
   };
   return <main className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
     <section className="w-full max-w-xl rounded-xl border border-line bg-surface p-6 space-y-5">
-      <h1 className="text-2xl font-bold">Welcome to MeetPilot</h1>
+      <h1 className="text-2xl font-bold">Welcome to huddleup</h1>
       {loading ? <p role="status" className="text-sm text-muted">Loading your workspaces…</p> : loadError ? <>
         <p role="alert" className="text-sm text-rose-700">{loadError}</p>
         <button onClick={onRetry} className="rounded-lg bg-brand px-4 py-2 text-sm text-on-brand">Retry connection</button>
@@ -114,6 +114,10 @@ export function WorkspaceAccessPanel({ workspace, getToken, onChange, members }:
   const roleLabel = owner ? 'Owner' : manager ? 'Manager' : 'Teammate';
   const editableMembers = members.filter(member => member.role !== 'owner');
   const [issuedCode, setIssuedCode] = useState<{ code: string; expires_at: string } | null>(null);
+  const [inviteLink, setInviteLink] = useState<string | null>(
+    workspace.invite_code ? `${window.location.origin}/join/${workspace.invite_code}` : null
+  );
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [codeDisabled, setCodeDisabled] = useState(false);
@@ -171,6 +175,50 @@ export function WorkspaceAccessPanel({ workspace, getToken, onChange, members }:
           }, 'Join code disabled. New requests need a fresh code.')} className="mp-button mp-access-disable">{pendingAction === 'disable' ? 'Disabling…' : 'Disable code'}</button>
         </div>
         <p className="mp-access-note">Valid for 30 days. Generating a new code invalidates any previous code.{issuedCode && ' Copy this code before leaving; it is shown only here.'}</p>
+
+        <div className="pt-4 mt-4 border-t border-line space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-xs font-bold uppercase tracking-wider text-ink">1-Click Invite Link</strong>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run('rotate-invite-link', async () => {
+                const res = await getOrRotateInviteLinkApi(workspace.id, true, getToken);
+                setInviteLink(res.invite_url);
+                setCopiedInviteLink(false);
+              }, 'Invite link rotated.')}
+              className="text-xs font-semibold text-brand hover:underline cursor-pointer disabled:opacity-50"
+            >
+              Rotate link
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              readOnly
+              value={inviteLink || 'Generate an invite link'}
+              aria-label="1-click workspace invite link"
+              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-line bg-canvas text-xs font-mono text-ink"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run('copy-invite-link', async () => {
+                let url = inviteLink;
+                if (!url) {
+                  const res = await getOrRotateInviteLinkApi(workspace.id, false, getToken);
+                  url = res.invite_url;
+                  setInviteLink(url);
+                }
+                await navigator.clipboard.writeText(url);
+                setCopiedInviteLink(true);
+              }, '1-click invite link copied to clipboard.')}
+              className="mp-button mp-button-secondary text-xs shrink-0"
+            >
+              {copiedInviteLink ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              {copiedInviteLink ? 'Copied' : 'Copy link'}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="mp-access-card" aria-label="Pending join requests">

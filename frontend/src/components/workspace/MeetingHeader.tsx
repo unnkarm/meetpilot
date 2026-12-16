@@ -12,6 +12,8 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Share2,
+  Link2Off,
 } from 'lucide-react';
 import { ApiMeetingDetail, ApiMeetingListItem, MeetingStatus } from '../../types';
 import { ExportDropdown } from './ExportDropdown';
@@ -28,6 +30,8 @@ interface MeetingHeaderProps {
   onExportMarkdown: () => void;
   onExportJSON: () => void;
   onExportPDF: () => void;
+  onShareMeeting?: () => Promise<void>;
+  onRevokeShare?: () => Promise<void>;
 }
 
 const STATUS_CONFIG: Record<
@@ -98,10 +102,13 @@ export const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   onExportMarkdown,
   onExportJSON,
   onExportPDF,
+  onShareMeeting,
+  onRevokeShare,
 }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState(meeting.title);
   const [savingTitle, setSavingTitle] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const statusInfo = STATUS_CONFIG[meeting.status] || STATUS_CONFIG.completed;
 
@@ -244,6 +251,39 @@ export const MeetingHeader: React.FC<MeetingHeaderProps> = ({
                 </option>
               ))}
             </select>
+          )}
+
+          {/* Share Link Controls */}
+          {meeting.status === 'completed' && onShareMeeting && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={async () => {
+                  setSharing(true);
+                  try { await onShareMeeting(); } finally { setSharing(false); }
+                }}
+                title={meeting.share_token ? 'Copy read-only share link' : 'Create read-only share link'}
+                className="px-3 py-2 rounded-xl bg-surface hover:bg-canvas text-ink border border-line text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {sharing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Share2 className="w-3.5 h-3.5 text-brand" />}
+                <span className="hidden sm:inline">{meeting.share_token ? 'Copy Share Link' : 'Share'}</span>
+              </button>
+              {meeting.share_token && canManage && onRevokeShare && (
+                <button
+                  type="button"
+                  disabled={sharing}
+                  onClick={async () => {
+                    setSharing(true);
+                    try { await onRevokeShare(); } finally { setSharing(false); }
+                  }}
+                  title="Revoke share link"
+                  className="p-2 rounded-xl bg-surface hover:bg-rose-500/15 text-muted hover:text-rose-700 border border-line transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Link2Off className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           )}
 
           {/* Export Dropdown */}

@@ -119,7 +119,13 @@ import {
   ZoomCloudRecording,
   setClerkUserContext,
   updateMeetingDisplayScript,
+  createMeetingShareLinkApi,
+  revokeMeetingShareLinkApi,
+  createBillingPortalApi,
+  fetchWorkspaceBillingApi,
+  type WorkspaceBillingStatus,
 } from '../services/api';
+import { PricingModal } from './PricingModal';
 import { beginIntegrationOAuth } from '../utils/integrationOAuth';
 import { MeetingPrintReport } from './workspace/MeetingPrintReport';
 import { WorkspaceTaskBoard } from './workspace/WorkspaceTaskBoard';
@@ -310,8 +316,12 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
   const [workspaceRenameInput, setWorkspaceRenameInput] = useState('');
   const [savingWorkspaceName, setSavingWorkspaceName] = useState(false);
 
-  // Settings subtab
-  const [settingsTab, setSettingsTab] = useState<'profile' | 'workspace' | 'voice' | 'appearance'>('profile');
+  // Settings subtab & Billing state
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'workspace' | 'billing' | 'voice' | 'appearance'>('profile');
+  const [pricingModalOpen, setPricingModalOpen] = useState(false);
+  const [billingStatus, setBillingStatus] = useState<WorkspaceBillingStatus | null>(null);
+  const [loadingBilling, setLoadingBilling] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
 
   // Debounce search input (300ms)
   useEffect(() => {
@@ -373,7 +383,7 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
       setActiveWorkspaceId(demo.id);
       setSelectedMeetingId(null);
       setActiveTab('dashboard');
-      showToast('Sample workspace ready. Explore meetings, evidence and Ask MeetPilot.');
+      showToast('Sample workspace ready. Explore meetings, evidence and Ask huddleup.');
     } catch (err: any) {
       showToast(err.message || 'Could not open demo workspace', 'error');
     } finally { setExploringDemo(false); }
@@ -557,7 +567,7 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
 
     const title = uploadTitle.trim() || uploadFile.name.replace(/\.[^/.]+$/, '');
     setUploading(true);
-    setUploadProgressMsg('Uploading audio file to MeetPilot AI backend...');
+    setUploadProgressMsg('Uploading audio file to huddleup backend...');
 
     try {
       const created = await uploadMeetingAudio(activeWorkspaceId, title, uploadFile, getToken, uploadLanguage);
@@ -1395,6 +1405,25 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                     onExportMarkdown={() => beginAction(handleExportMarkdown)}
                     onExportJSON={() => beginAction(handleExportJSON)}
                     onExportPDF={() => beginAction(handleExportPDF)}
+                    onShareMeeting={async () => {
+                      try {
+                        const { share_url } = await createMeetingShareLinkApi(meetingDetail.id, getToken);
+                        await navigator.clipboard.writeText(share_url);
+                        await mutateMeetingDetail();
+                        showToast('Read-only share link copied to clipboard.');
+                      } catch (err) {
+                        showToast(err instanceof Error ? err.message : 'Failed to create share link', 'error');
+                      }
+                    }}
+                    onRevokeShare={async () => {
+                      try {
+                        await revokeMeetingShareLinkApi(meetingDetail.id, getToken);
+                        await mutateMeetingDetail();
+                        showToast('Share link revoked.');
+                      } catch (err) {
+                        showToast(err instanceof Error ? err.message : 'Failed to revoke share link', 'error');
+                      }
+                    }}
                   />
 
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm text-ink">
@@ -1460,7 +1489,7 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                               </span>
                             </div>
                             <p className="text-sm text-muted mt-0.5">
-                              Meeting assistant is joining or connected ({meetingDetail.native_meeting_id || 'call'}). Speech turns stream into MeetPilot memory after capture begins.
+                              Meeting assistant is joining or connected ({meetingDetail.native_meeting_id || 'call'}). Speech turns stream into huddleup memory after capture begins.
                             </p>
                           </div>
                         </div>
@@ -2068,7 +2097,7 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                         </div>
 
                         <p className="text-sm text-ink leading-relaxed">
-                          Fetch and browse Zoom cloud audio/video recordings. Import any recording directly into MeetPilot AI for speech diarization and summary extraction.
+                          Fetch and browse Zoom cloud audio/video recordings. Import any recording directly into huddleup for speech diarization and summary extraction.
                         </p>
 
                         {isConn && zoom?.masked_identifier && (
@@ -2204,6 +2233,28 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                     Workspace Details
                   </button>
 
+                  <button
+                    onClick={async () => {
+                      setSettingsTab('billing');
+                      if (activeWorkspaceId) {
+                        setLoadingBilling(true);
+                        try {
+                          const data = await fetchWorkspaceBillingApi(activeWorkspaceId, getToken);
+                          setBillingStatus(data);
+                        } catch {
+                          setBillingStatus(null);
+                        } finally {
+                          setLoadingBilling(false);
+                        }
+                      }
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                      settingsTab === 'billing' ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    Plan &amp; Billing
+                  </button>
+
                   <button onClick={() => setSettingsTab('voice')}
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${settingsTab === 'voice' ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}>
                     Bot Voice
@@ -2234,6 +2285,89 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                           <div className="text-muted font-mono text-sm mt-1">{user?.id}</div>
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {settingsTab === 'billing' && activeWorkspace && (
+                    <div className="space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Workspace Plan &amp; Quota</h3>
+                          <p className="text-xs text-muted mt-1">Flat per-workspace pricing with zero per-seat tax.</p>
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-brand/10 border border-brand/30 text-brand text-xs font-bold uppercase">
+                          {(billingStatus?.plan_tier || activeWorkspace.plan_tier || 'free')} plan
+                        </span>
+                      </div>
+
+                      {loadingBilling ? (
+                        <p className="text-xs text-muted">Loading billing details...</p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="p-4 rounded-xl bg-canvas border border-line space-y-2">
+                            <span className="text-xs font-mono text-muted">Monthly AI Minutes</span>
+                            <div className="text-xl font-bold text-ink">
+                              {billingStatus?.monthly_minutes_used ?? activeWorkspace.monthly_minutes_used ?? 0} / {billingStatus?.monthly_minutes_limit ?? activeWorkspace.monthly_minutes_limit ?? 180} mins
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-line overflow-hidden">
+                              <div
+                                className="h-full bg-brand"
+                                style={{
+                                  width: `${Math.min(
+                                    100,
+                                    Math.round(
+                                      ((billingStatus?.monthly_minutes_used ?? activeWorkspace.monthly_minutes_used ?? 0) /
+                                        Math.max(1, billingStatus?.monthly_minutes_limit ?? activeWorkspace.monthly_minutes_limit ?? 180)) *
+                                        100
+                                    )
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-xl bg-canvas border border-line space-y-2">
+                            <span className="text-xs font-mono text-muted">Team Seats</span>
+                            <div className="text-xl font-bold text-ink">
+                              {billingStatus?.members_count ?? members?.length ?? 1} / {billingStatus?.max_members ?? activeWorkspace.max_members ?? 5} members
+                            </div>
+                            <p className="text-xs text-muted">Status: {billingStatus?.subscription_status || activeWorkspace.subscription_status || 'active'}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {canManageWorkspace && (
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setPricingModalOpen(true)}
+                            className="px-4 py-2 rounded-xl bg-brand text-on-brand text-xs font-bold cursor-pointer hover:opacity-90"
+                          >
+                            Upgrade / Compare Plans
+                          </button>
+                          {billingStatus?.has_stripe_customer && (
+                            <button
+                              type="button"
+                              disabled={openingPortal}
+                              onClick={async () => {
+                                if (!activeWorkspaceId) return;
+                                setOpeningPortal(true);
+                                try {
+                                  const { portal_url } = await createBillingPortalApi(activeWorkspaceId, getToken);
+                                  window.location.href = portal_url;
+                                } catch (err) {
+                                  showToast(err instanceof Error ? err.message : 'Unable to open Stripe billing portal', 'error');
+                                } finally {
+                                  setOpeningPortal(false);
+                                }
+                              }}
+                              className="px-4 py-2 rounded-xl bg-canvas border border-line text-ink text-xs font-bold cursor-pointer hover:bg-line/40 disabled:opacity-50"
+                            >
+                              {openingPortal ? 'Opening...' : 'Manage Stripe Billing'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2877,6 +3011,14 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
           setActiveTab('meeting');
           showToast(`Assistant requested. Admission may be required before capture starts.`);
         }}
+      />
+
+      <PricingModal
+        isOpen={pricingModalOpen}
+        onClose={() => setPricingModalOpen(false)}
+        onOpenGetStarted={() => setPricingModalOpen(false)}
+        workspaceId={activeWorkspaceId}
+        getToken={getToken}
       />
 
       {/* Floating Feedback Toast */}

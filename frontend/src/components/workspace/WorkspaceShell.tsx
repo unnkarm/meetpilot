@@ -57,7 +57,7 @@ export function WorkspaceShell(p: Props) {
     <a className="mp-skip" href="#workspace-content">Skip to content</a>
     {mobileOpen && <button className="mp-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside ref={mobileNav} className={`mp-sidebar ${mobileOpen ? 'is-open' : ''}`} aria-label="Workspace navigation" role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen || undefined}>
-      <div className="mp-sidebar-brand"><button onClick={p.onHome} aria-label="MeetPilot home"><MeetPilotLogo className="h-8" /></button><button className="mp-mobile-close mp-icon-button" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={18} /></button></div>
+      <div className="mp-sidebar-brand"><button onClick={p.onHome} aria-label="huddleup home"><MeetPilotLogo className="h-8" /></button><button className="mp-mobile-close mp-icon-button" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={18} /></button></div>
       <div className="mp-workspace-switch" ref={switcher}>
         <button className="mp-workspace-trigger" onClick={() => setSwitcherOpen(!switcherOpen)} aria-expanded={switcherOpen} aria-controls="workspace-switcher">
           <span className="mp-workspace-avatar">{p.workspace.name.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1 text-left"><strong className="block truncate">{p.workspace.name}</strong><small>{p.workspace.is_demo ? 'Sample workspace' : p.workspace.current_role === 'owner' ? 'Owner' : p.manager ? 'Manager' : 'Member'}</small></span><ChevronDown size={14} />
@@ -75,7 +75,7 @@ export function WorkspaceShell(p: Props) {
     <div className="mp-main-frame"><header className="mp-toolbar"><div className="flex items-center gap-3 min-w-0"><button ref={menuButton} className="mp-mobile-menu mp-icon-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={20} /></button><span className="mp-breadcrumb">Workspace <span>/</span> <strong>{title}</strong></span></div><div className="mp-toolbar-actions"><ThemeToggle /><button className="mp-icon-button mp-search-shortcut" onClick={() => navigate('search')} aria-label="Search workspace"><Search size={18} /></button><button className="mp-button mp-button-quiet mp-record-button" aria-label="Record" onClick={p.onRecord}><Mic size={16} /><span>Record</span></button><button className="mp-button mp-button-secondary" onClick={p.onUpload}><Upload size={15} /><span>Upload</span></button><button className="mp-button mp-button-primary" onClick={p.onJoinMeeting}><Plus size={16} /><span>Join meeting</span></button></div></header>
       {p.workspace.is_demo && <div className="mp-demo-notice"><Radio size={14} />You’re exploring sample data.<button onClick={p.onCreateWorkspace}>Create your workspace <ArrowUpRight size={13} /></button></div>}
       {p.children}
-      <footer className="mp-app-footer"><span>MeetPilot · {p.workspace.name}</span><button onClick={p.onHome}>Product home <ArrowUpRight size={12} /></button></footer>
+      <footer className="mp-app-footer"><span>huddleup · {p.workspace.name}</span><button onClick={p.onHome}>Product home <ArrowUpRight size={12} /></button></footer>
     </div>
   </div>;
 }
