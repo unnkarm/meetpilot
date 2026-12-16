@@ -2,6 +2,7 @@ import useSWR from 'swr';
 import { ensurePolicyAcceptance, requiresPolicyAcceptance } from './legalConsent';
 import {
   ApiAuthSession,
+  ApiBotAuthStatus,
   ApiChatMessage,
   ApiDecision,
   ApiMeetingDetail,
@@ -663,6 +664,56 @@ export async function stopLiveMeeting(
     {
       method: 'POST',
     },
+    getToken
+  );
+}
+
+// --- Workspace Bot Google Account ---
+
+export function useWorkspaceBotAuth(
+  workspaceId: string | null,
+  getToken?: () => Promise<string | null>
+) {
+  return useSWR<ApiBotAuthStatus>(
+    workspaceId ? `/api/v1/workspaces/${workspaceId}/bot-auth` : null,
+    (url: string) => apiFetch<ApiBotAuthStatus>(url, {}, getToken),
+    {
+      refreshInterval: (latest) => (latest?.state === 'pending' ? 2000 : 0),
+      revalidateOnFocus: true,
+    }
+  );
+}
+
+export async function startWorkspaceBotAuthApi(
+  workspaceId: string,
+  email: string,
+  getToken?: () => Promise<string | null>
+): Promise<ApiBotAuthStatus> {
+  return apiFetch<ApiBotAuthStatus>(
+    `/api/v1/workspaces/${workspaceId}/bot-auth/start`,
+    { method: 'POST', body: JSON.stringify({ email }) },
+    getToken
+  );
+}
+
+export async function cancelWorkspaceBotAuthApi(
+  workspaceId: string,
+  getToken?: () => Promise<string | null>
+): Promise<ApiBotAuthStatus> {
+  return apiFetch<ApiBotAuthStatus>(
+    `/api/v1/workspaces/${workspaceId}/bot-auth/cancel`,
+    { method: 'POST' },
+    getToken
+  );
+}
+
+export async function disconnectWorkspaceBotAuthApi(
+  workspaceId: string,
+  getToken?: () => Promise<string | null>
+): Promise<ApiBotAuthStatus> {
+  return apiFetch<ApiBotAuthStatus>(
+    `/api/v1/workspaces/${workspaceId}/bot-auth`,
+    { method: 'DELETE' },
     getToken
   );
 }

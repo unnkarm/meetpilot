@@ -79,6 +79,17 @@ export interface ApiWorkspace {
   invite_code?: string | null;
 }
 
+export interface ApiBotAuthStatus {
+  workspace_id: string;
+  email: string | null;
+  state: 'idle' | 'pending' | 'connected' | 'failed';
+  connected: boolean;
+  connected_at?: string | null;
+  detail?: string | null;
+  can_manage: boolean;
+  novnc_url?: string | null;
+}
+
 export interface ApiWorkspaceMember {
   user_id: string;
   role: 'owner' | 'admin' | 'member';

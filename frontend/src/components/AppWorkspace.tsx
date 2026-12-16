@@ -137,6 +137,7 @@ import { LiveMeetingModal } from './LiveMeetingModal';
 import { MeetingHeader } from './workspace/MeetingHeader';
 import { PilotVoicePanel } from './workspace/PilotVoicePanel';
 import { PilotVoiceSettings } from './workspace/PilotVoiceSettings';
+import { BotAccountSettings } from './workspace/BotAccountSettings';
 import { AppearanceSettings } from './workspace/AppearanceSettings';
 import { LegalSettings } from './workspace/LegalSettings';
 import { ensurePolicyAcceptance, PolicyActionCancelled } from '../services/legalConsent';
@@ -317,7 +318,7 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
   const [savingWorkspaceName, setSavingWorkspaceName] = useState(false);
 
   // Settings subtab & Billing state
-  const [settingsTab, setSettingsTab] = useState<'profile' | 'workspace' | 'billing' | 'voice' | 'appearance'>('profile');
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'workspace' | 'billing' | 'bot-account' | 'voice' | 'appearance'>('profile');
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [billingStatus, setBillingStatus] = useState<WorkspaceBillingStatus | null>(null);
   const [loadingBilling, setLoadingBilling] = useState(false);
@@ -2255,6 +2256,10 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                     Plan &amp; Billing
                   </button>
 
+                  <button onClick={() => setSettingsTab('bot-account')}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${settingsTab === 'bot-account' ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}>
+                    Bot Account
+                  </button>
                   <button onClick={() => setSettingsTab('voice')}
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${settingsTab === 'voice' ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}>
                     Bot Voice
@@ -2369,6 +2374,10 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
                         </div>
                       )}
                     </div>
+                  )}
+
+                  {settingsTab === 'bot-account' && activeWorkspace && (
+                    <BotAccountSettings key={activeWorkspace.id} workspaceId={activeWorkspace.id} getToken={getToken} />
                   )}
 
                   {settingsTab === 'voice' && activeWorkspace && (
@@ -3005,6 +3014,10 @@ export const AppWorkspace: React.FC<AppWorkspaceProps> = ({ onBackToLanding }) =
         onClose={() => { setLiveMeetModalOpen(false); setRetryLiveMeetingUrl(''); }}
         workspaceId={activeWorkspaceId || ''}
         getToken={getToken}
+        onOpenBotSettings={() => {
+          setActiveTab('settings');
+          setSettingsTab('bot-account');
+        }}
         onSuccess={(created) => {
           mutateMeetings();
           setSelectedMeetingId(created.id);
